@@ -1,0 +1,190 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==================== CASINO DOMAIN ====================
+
+model CASINO_USERS {
+  id        Int      @id @default(autoincrement())
+  username  String   @unique @db.VarChar(100)
+  email     String   @db.VarChar(255)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  wallets  CASINO_WALLETS[]
+  sessions CASINO_GAME_SESSIONS[]
+
+  @@map("casino_users")
+}
+
+model CASINO_WALLETS {
+  id                Int      @id @default(autoincrement())
+  userId            Int      @map("user_id")
+  currencyCode      String   @db.VarChar(10)
+  playableBalance   BigInt   @default(0) @map("playable_balance")
+  redeemableBalance BigInt   @default(0) @map("redeemable_balance")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  user         CASINO_USERS           @relation(fields: [userId], references: [id])
+  transactions CASINO_TRANSACTIONS[]
+  sessions     CASINO_GAME_SESSIONS[]
+
+  @@unique([userId, currencyCode])
+  @@map("casino_wallets")
+}
+
+model CASINO_GAME_PROVIDERS {
+  id          Int      @id @default(autoincrement())
+  code        String   @unique @db.VarChar(50)
+  name        String   @db.VarChar(100)
+  apiEndpoint String   @map("api_endpoint") @db.VarChar(255)
+  secretKey   String   @map("secret_key") @db.VarChar(255)
+  isDisabled  Boolean  @default(false) @map("is_disabled")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  games CASINO_GAMES[]
+
+  @@map("casino_game_providers")
+}
+
+model CASINO_GAMES {
+  id             Int      @id @default(autoincrement())
+  providerId     Int      @map("provider_id")
+  providerGameId String   @map("provider_game_id") @db.VarChar(100)
+  name           String   @db.VarChar(100)
+  isActive       Boolean  @default(true) @map("is_active")
+  minBet         BigInt   @map("min_bet")
+  maxBet         BigInt   @map("max_bet")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  provider CASINO_GAME_PROVIDERS  @relation(fields: [providerId], references: [id])
+  sessions CASINO_GAME_SESSIONS[]
+
+  @@unique([providerId, providerGameId])
+  @@map("casino_games")
+}
+
+model CASINO_GAME_SESSIONS {
+  id                Int      @id @default(autoincrement())
+  token             String   @unique @db.VarChar(100)
+  userId            Int      @map("user_id")
+  walletId          Int      @map("wallet_id")
+  gameId            Int      @map("game_id")
+  providerSessionId String?  @map("provider_session_id") @db.VarChar(100)
+  isActive          Boolean  @default(true) @map("is_active")
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  user         CASINO_USERS          @relation(fields: [userId], references: [id])
+  wallet       CASINO_WALLETS        @relation(fields: [walletId], references: [id])
+  game         CASINO_GAMES          @relation(fields: [gameId], references: [id])
+  transactions CASINO_TRANSACTIONS[]
+
+  @@map("casino_game_sessions")
+}
+
+model CASINO_TRANSACTIONS {
+  id                           Int      @id @default(autoincrement())
+  walletId                     Int      @map("wallet_id")
+  sessionId                    Int      @map("session_id")
+  transactionType              String   @map("transaction_type") @db.VarChar(20)
+  amount                       BigInt
+  externalTransactionId        String   @unique @map("external_transaction_id") @db.VarChar(100)
+  externalRoundId              String?  @map("external_round_id") @db.VarChar(100)
+  relatedExternalTransactionId String?  @map("related_external_transaction_id") @db.VarChar(100)
+  balanceAfter                 BigInt   @map("balance_after")
+  responseCache                Json?    @map("response_cache")
+  createdAt                    DateTime @default(now()) @map("created_at")
+
+  wallet  CASINO_WALLETS       @relation(fields: [walletId], references: [id])
+  session CASINO_GAME_SESSIONS @relation(fields: [sessionId], references: [id])
+
+  @@index([externalRoundId])
+  @@index([relatedExternalTransactionId])
+  @@map("casino_transactions")
+}
+
+// ==================== PROVIDER DOMAIN ====================
+
+model PROVIDER_GAMES {
+  id        Int      @id @default(autoincrement())
+  gameId    String   @unique @map("game_id") @db.VarChar(100)
+  name      String   @db.VarChar(100)
+  isActive  Boolean  @default(true) @map("is_active")
+  minBet    BigInt   @map("min_bet")
+  maxBet    BigInt   @map("max_bet")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  rounds PROVIDER_GAME_ROUNDS[]
+
+  @@map("provider_games")
+}
+
+model PROVIDER_CASINOS {
+  id                Int      @id @default(autoincrement())
+  casinoCode        String   @unique @map("casino_code") @db.VarChar(50)
+  name              String   @db.VarChar(100)
+  casinoApiEndpoint String   @map("casino_api_endpoint") @db.VarChar(255)
+  casinoSecret      String   @map("casino_secret") @db.VarChar(255)
+  isActive          Boolean  @default(true) @map("is_active")
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  casinoUsers PROVIDER_CASINO_USERS[]
+  rounds      PROVIDER_GAME_ROUNDS[]
+
+  @@map("provider_casinos")
+}
+
+model PROVIDER_CASINO_USERS {
+  id             Int      @id @default(autoincrement())
+  casinoId       Int      @map("casino_id")
+  playerKey      String   @map("player_key") @db.VarChar(100)
+  externalUserId String   @map("external_user_id") @db.VarChar(100)
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  casino PROVIDER_CASINOS       @relation(fields: [casinoId], references: [id])
+  rounds PROVIDER_GAME_ROUNDS[]
+
+  @@unique([casinoId, externalUserId])
+  @@map("provider_casino_users")
+}
+
+model PROVIDER_GAME_ROUNDS {
+  id                Int      @id @default(autoincrement())
+  roundId           String   @unique @map("round_id") @db.VarChar(100)
+  sessionId         String   @map("session_id") @db.VarChar(100)
+  casinoId          Int      @map("casino_id")
+  casinoUserId      Int      @map("casino_user_id")
+  gameId            Int      @map("game_id")
+  currency          String   @db.VarChar(10)
+  status            String   @default("ACTIVE") @db.VarChar(20)
+  totalBetAmount    BigInt   @default(0) @map("total_bet_amount")
+  totalPayoutAmount BigInt   @default(0) @map("total_payout_amount")
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  casino     PROVIDER_CASINOS      @relation(fields: [casinoId], references: [id])
+  casinoUser PROVIDER_CASINO_USERS @relation(fields: [casinoUserId], references: [id])
+  game       PROVIDER_GAMES        @relation(fields: [gameId], references: [id])
+  bets       PROVIDER_BETS[]
+
+  @@map("provider_game_rounds")
+}
+
+model PROVIDER_BETS {
+  id                 Int      @id @default(autoincrement())
+  transactionId      String   @unique @map("transaction_id") @db.VarChar(100)
+  roundId            Int      @map("round_id")
+  betType            String   @map("bet_type") @db.VarChar(20)
+  amount             BigInt
+  casinoBalanceAfter BigInt?  @map("casino_balance_after")
+  status             String   @default("PENDING") @db.VarChar(20)
+  responseCache      Json?    @map("response_cache")
+  createdAt          DateTime @default(now()) @map("created_at")
+
+  round PROVIDER_GAME_ROUNDS @relation(fields: [roundId], references: [id])
+
+  @@map("provider_bets")
+}
