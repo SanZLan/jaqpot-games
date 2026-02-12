@@ -1,7 +1,5 @@
 # Casino & Game Provider Integration
 
-A bidirectional integration between a Casino Platform and a Game Provider, demonstrating secure transaction handling, HMAC authentication, and atomic balance operations.
-
 ## Tech Stack
 
 - **Node.js 18+** with TypeScript
